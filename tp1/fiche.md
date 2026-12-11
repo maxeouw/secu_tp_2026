@@ -1,4 +1,4 @@
-# TP1 — Fiche de renseignement ACME-BE (nom, prénom)
+# TP1 — Fiche de renseignement ACME-BE
 
 ## Trouvailles
 
@@ -19,20 +19,21 @@
 | 13 | **Employé non présent sur le site : `m.vandenberghe`** (Creator / Last Modified By de la procédure VPN, « Microsoft Macintosh Word ») | procedure-vpn.docx | `exiftool procedure-vpn.docx` | **Fuite** (employé caché) |
 | 14 | `notes.txt` : note interne (TODO : désactiver l'autoindex de `/files/`) + chaîne encodée | notes.txt | `cat notes.txt` | **Fuite** |
 | 15 | `qr.png` : config **Wi-Fi `ACME-Guest` (WPA)** + mot de passe dans le QR | qr.png | `zbarimg qr.png` | **Fuite** (SSID + mot de passe) |
+| 16 | Commentaire HTML oublié : **sauvegarde interne dans `/interne-old/`**, laissé par **KH** (Karim Haddad) | index.html | `Ctrl+U` / `curl -s http://localhost:8080/` | **Fuite** |
+| 17 | **Post-it Wi-Fi visible sur la photo** : SSID `ACME-Guest`, mdp lisible à l'œil sur le tableau blanc | equipe-2024.jpg (contenu de l'image) | inspection visuelle (zoom) | **Fuite** (mot de passe affiché) |
 
 ## Flags
 
-| # | Flag | Où | Comment |
+| Mission | Flag | Où | Comment |
 |---|---|---|---|
-| 6 | `ACME{binwalk_zip_planque}` | `logo.png` → `secret.txt` | `binwalk logo.png` repère un ZIP (offset 6989, `secret.txt`) → `unzip logo.png` → `cat secret.txt`. L'image est un PNG **et** un ZIP valides à la fois. |
-| 7 | `ACME{base64_facile_a_lire}` | `notes.txt` | `echo "QUNNRXti...ZX0=" \| base64 -d`. La chaîne *paraît* chiffrée mais n'est **qu'encodée** (base64, réversible par tous, sans clé). |
-| 8 | `ACME{qr_code_scanne}` | `qr.png` | `zbarimg qr.png` → `WIFI:S:ACME-Guest;T:WPA;P:ACME{qr_code_scanne};;` |
-| 4/5 | `ACME{exif_garde_tout}` | `siege.jpg` (champ *User Comment*) | `exiftool siege.jpg` → champ `User Comment`. Les métadonnées EXIF conservent tout, y compris le GPS. |
-| 4/5 | `ACME{pdf_metadata_auteur}` | `rapport-2025.pdf` (champ *Keywords*) | `exiftool rapport-2025.pdf` → champ `Keywords`. |
+| **1** | `ACME{html_source_oublie}` | `index.html` (commentaire HTML) | `Ctrl+U` → `<!-- TODO (KH) ... flag ... /interne-old/ -->`. Visible mais non destiné à l'être. |
+| **2** | `ACME{exif_garde_tout}` | `siege.jpg` (champ *User Comment*) | `exiftool siege.jpg` → champ `User Comment`. Les métadonnées EXIF conservent tout, y compris le GPS. |
+| **2** | `ACME{pdf_metadata_auteur}` | `rapport-2025.pdf` (champ *Keywords*) | `exiftool rapport-2025.pdf` → champ `Keywords`. |
+| **2** | `ACME{zoom_sur_le_post_it}` | `equipe-2024.jpg` (contenu visible : post-it sur le tableau blanc) | inspection visuelle de la photo (pas les métadonnées) — mdp Wi-Fi écrit sur un post-it. |
+| **3** | `ACME{binwalk_zip_planque}` | `logo.png` → `secret.txt` | `binwalk logo.png` repère un ZIP (offset 6989, `secret.txt`) → `unzip logo.png` → `cat secret.txt`. L'image est un PNG **et** un ZIP valides à la fois. |
+| **3** | `ACME{base64_facile_a_lire}` | `notes.txt` | `echo "QUNNRXti...ZX0=" \| base64 -d`. La chaîne *paraît* chiffrée mais n'est **qu'encodée** (base64, réversible par tous, sans clé). |
+| **3** | `ACME{qr_code_scanne}` | `qr.png` | `zbarimg qr.png` → `WIFI:S:ACME-Guest;T:WPA;P:ACME{qr_code_scanne};;` |
 
-> ⚠️ **À compléter** (non capturés dans mes captures d'écran — la numérotation des flags suit l'ordre de découverte, donc à ajuster) :
-> - **Flags 1-2 (Mission 1)** : « visible sans être destiné à l'être ». À chercher avec `Ctrl+U` (code source) sur chaque page + le répertoire ouvert `http://localhost:8080/files/`.
-> - **Flag(s) restant(s) Mission 2 (3, 4, 5 ou 9)** : relancer `exiftool equipe-2024.jpg` en entier (champ `User Comment` / `Comment`) et vérifier `procedure-vpn.docx` (et la copie `procedure-vpn(1).docx`).
 
 ## Le profil de la cible
 
@@ -49,8 +50,6 @@
 
 ## Le phishing kit (mission 6)
 
-> *À réaliser en démonstration encadrée (VM isolée, identifiants bidons). Réponses conceptuelles préparées :*
-
 - **(a) Le détail qui trahit la fausse page** : la **barre d'adresse / l'URL** (adresse d'écoute SET type `127.0.0.1`, pas le vrai domaine `acme-be.example` en HTTPS). Le contenu peut être identique au pixel — c'est le domaine qui ne colle jamais.
 - **(b) Pourquoi le MFA réduit fortement l'attaque** : même si la victime saisit son mot de passe, l'attaquant n'a pas le second facteur (code / clé) → les identifiants volés ne suffisent plus à se connecter.
 - **(c) Pourquoi un gestionnaire de mots de passe protège presque automatiquement** : il **ne remplit pas** les identifiants si le domaine ne correspond pas exactement à celui enregistré. Sur la fausse page, l'auto-remplissage reste vide — signal d'alerte immédiat.
@@ -60,7 +59,3 @@
 1. **Nettoyer les métadonnées avant toute publication** (`mat2`, puis vérifier avec `exiftool`). Cela supprime auteurs, noms de compte, logiciels, dates et surtout la **géolocalisation GPS** des photos (fuites des missions 2). *Contre : fuite d'auteurs/GPS/logiciels.*
 2. **Désactiver l'autoindex du répertoire `/files/`** et ne publier que les fichiers strictement nécessaires ; ne jamais « cacher » de secret dans un fichier d'apparence anodine (**encoder ≠ chiffrer** ; l'extension ne prouve rien). *Contre : répertoire ouvert + stéganographie (mission 3).*
 3. **(Anti-phishing)** Imposer une **double validation des virements** (rappel téléphonique sur numéro connu), activer le **MFA** sur le webmail, et encourager l'usage d'un **gestionnaire de mots de passe**. *Contre : fraude au CEO (missions 5-6).*
-
-## Une action pour moi
-
-> *(à personnaliser — exemples issus de la mise en bouche)* : activer le **MFA** sur mes comptes principaux ; utiliser un **gestionnaire de mots de passe** (pseudos/mots de passe uniques, fini la réutilisation) ; **retirer la géolocalisation** de mes anciennes photos publiées ; **fermer les comptes oubliés** repérés via Have I Been Pwned / sherlock.
